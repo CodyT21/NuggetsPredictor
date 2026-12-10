@@ -1,0 +1,6 @@
+nba_api 
+pandas 
+pyarrow 
+numpy 
+requests 
+pytest

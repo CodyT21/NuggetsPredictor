@@ -1,0 +1,35 @@
+{
+  "best_epoch": 8,
+  "val_all_nba": {
+    "n_games": 1314,
+    "accuracy": 0.6423,
+    "roc_auc": 0.6943,
+    "log_loss": 0.6301,
+    "brier": 0.22,
+    "margin_mae": 11.528
+  },
+  "val_nuggets": {
+    "n_games": 96,
+    "accuracy": 0.5729,
+    "roc_auc": 0.6037,
+    "log_loss": 0.6779,
+    "brier": 0.2423,
+    "margin_mae": 12.257
+  },
+  "test_all_nba": {
+    "n_games": 1657,
+    "accuracy": 0.653,
+    "roc_auc": 0.7062,
+    "log_loss": 0.621,
+    "brier": 0.2158,
+    "margin_mae": 11.736
+  },
+  "test_nuggets": {
+    "n_games": 109,
+    "accuracy": 0.6239,
+    "roc_auc": 0.6352,
+    "log_loss": 0.6441,
+    "brier": 0.2255,
+    "margin_mae": 10.17
+  }
+}

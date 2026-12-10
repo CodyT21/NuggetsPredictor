@@ -1,0 +1,55 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual environments & Conda artifacts
+.env
+.venv/
+venv/
+ENV/
+env/
+.conda/
+conda-meta/
+
+# Unit test / coverage / linter / build caches
+.pytest_cache/
+.coverage
+coverage.xml
+*.cover
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+
+# Model checkpoints & fitted scalers
+checkpoints/*.pt
+checkpoints/*.pth
+checkpoints/*.ckpt
+checkpoints/*.joblib
+checkpoints/*.pkl
+
+# Generated data pipelines & embeddings
+data/bronze/
+data/silver/
+data/gold/
+
+# Runtime logs, daily readings & prediction caches
+logs/
+reports/readings/
+reports/next_game_prediction.json
+reports/next_game_reading.md
+reports/*.png
+
+# IDE & macOS metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+.vscode/
+.idea/
+*.swp
+*.swo
