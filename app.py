@@ -1,5 +1,7 @@
-# app.py
+import hmac
 import json
+import os
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -7,7 +9,6 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src.inference.accuracy_report import build_accuracy_summary
-from src.inference.grade_predictions import grade_predictions, snapshot_prediction
 
 REPORTS_DIR = Path("reports")
 PRED_JSON = REPORTS_DIR / "next_game_prediction.json"
@@ -17,6 +18,8 @@ SUMMARY_JSON = REPORTS_DIR / "live_accuracy_summary.json"
 ABLATION_JSON = REPORTS_DIR / "ablation_metrics.json"
 GATE_HIST_PNG = REPORTS_DIR / "vibe_gate_distribution.png"
 
+GRADE_COOLDOWN_SECONDS = 60
+
 st.set_page_config(
     page_title="Denver Nuggets Gated Oracle",
     page_icon="🔮",
@@ -24,26 +27,68 @@ st.set_page_config(
 )
 
 
+def _get_admin_secret() -> str | None:
+    """Read optional ADMIN_PASSWORD from Streamlit secrets without crashing locally."""
+    try:
+        secret = st.secrets.get("ADMIN_PASSWORD")
+        return str(secret) if secret else None
+    except Exception:
+        return None
+
+
+def is_admin_authorized() -> bool:
+    """Fail-closed authorization for mutating/outbound sidebar controls."""
+    if os.getenv("ORACLE_ADMIN_MODE", "").lower() in {"1", "true", "yes"}:
+        return True
+
+    expected = _get_admin_secret()
+    if not expected:
+        return False
+
+    if st.session_state.get("admin_authenticated", False):
+        return True
+
+    with st.expander("Admin Controls"):
+        entered = st.text_input("Admin password", type="password", key="admin_pw_input")
+        if st.button("Unlock", width="stretch"):
+            if entered and hmac.compare_digest(entered, expected):
+                st.session_state["admin_authenticated"] = True
+                st.rerun()
+            else:
+                st.error("Invalid credentials.")
+    return False
+
+
 @st.cache_data(ttl=60)
 def load_json(path: Path) -> dict | None:
     if not path.exists():
         return None
-    return json.loads(path.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except (OSError, json.JSONDecodeError):
+        return None
 
 
 @st.cache_data(ttl=60)
 def load_text(path: Path) -> str | None:
     if not path.exists():
         return None
-    return path.read_text(encoding="utf-8")
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        return None
 
 
 @st.cache_data(ttl=60)
 def load_ledger(path: Path) -> pd.DataFrame:
     if not path.exists():
         return pd.DataFrame()
-    df = pd.read_csv(path, dtype={"game_id": str})
-    if not df.empty:
+    try:
+        df = pd.read_csv(path, dtype={"game_id": str})
+    except (OSError, pd.errors.EmptyDataError, pd.errors.ParserError):
+        return pd.DataFrame()
+    if not df.empty and {"game_date_mt", "game_id"}.issubset(df.columns):
         df = df.sort_values(["game_date_mt", "game_id"]).reset_index(drop=True)
     return df
 
@@ -76,7 +121,14 @@ def make_vibe_gate_gauge(gate_weight: float) -> go.Figure:
     return fig
 
 
-def make_cumulative_chart(df: pd.DataFrame, gated_col: str, rat_col: str, title: str, y_title: str, as_pct: bool = False) -> go.Figure:
+def make_cumulative_chart(
+    df: pd.DataFrame,
+    gated_col: str,
+    rat_col: str,
+    title: str,
+    y_title: str,
+    as_pct: bool = False,
+) -> go.Figure:
     plot_df = df.copy()
     plot_df["game_num"] = range(1, len(plot_df) + 1)
     scale = 100.0 if as_pct else 1.0
@@ -120,29 +172,45 @@ with st.sidebar:
     st.title("Nuggets Oracle")
     st.caption("Multimodal NBA + Celestial + Tarot Predictor")
 
-    if st.button("Grade Completed Games Now", type="primary", width="stretch"):
-        with st.spinner("Snapshotting latest prediction and querying NBA box scores..."):
-            snapshot_prediction()
-            grade_predictions()
-            summary = build_accuracy_summary(LEDGER_CSV)
-            SUMMARY_JSON.parent.mkdir(parents=True, exist_ok=True)
-            SUMMARY_JSON.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-        st.cache_data.clear()
-        st.success("Accuracy ledger updated.")
+    admin_enabled = is_admin_authorized()
+    if admin_enabled:
+        if st.button("Grade Completed Games Now", type="primary", width="stretch"):
+            now = time.monotonic()
+            last_run = st.session_state.get("last_grade_ts", 0.0)
+            remaining = int(GRADE_COOLDOWN_SECONDS - (now - last_run))
+            if remaining > 0:
+                st.warning(f"Please wait {remaining}s before grading again.")
+            else:
+                try:
+                    from src.inference.grade_predictions import grade_predictions, snapshot_prediction
 
-    if st.button("Reload Files", width="stretch"):
-        st.cache_data.clear()
-        st.rerun()
+                    with st.spinner("Snapshotting latest prediction and querying NBA box scores..."):
+                        snapshot_prediction()
+                        grade_predictions()
+                        summary = build_accuracy_summary(LEDGER_CSV)
+                        SUMMARY_JSON.parent.mkdir(parents=True, exist_ok=True)
+                        SUMMARY_JSON.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+                    st.session_state["last_grade_ts"] = time.monotonic()
+                    st.cache_data.clear()
+                    st.success("Accuracy ledger updated.")
+                except Exception:
+                    st.error("Failed to update accuracy ledger. Check server logs.")
+
+        if st.button("Reload Files", width="stretch"):
+            st.cache_data.clear()
+            st.rerun()
+    else:
+        st.caption("Public read-only view. Data refreshes automatically on schedule.")
 
     st.divider()
-    st.caption("Files monitored in `reports/`:")
+    st.caption("Data status:")
     for label, path in [
-        ("Prediction JSON", PRED_JSON),
+        ("Prediction", PRED_JSON),
         ("Oracle Reading", READING_MD),
         ("Accuracy Ledger", LEDGER_CSV),
         ("Ablation Metrics", ABLATION_JSON),
     ]:
-        status = "Ready" if path.exists() else "Missing"
+        status = "Ready" if path.exists() else "Pending"
         st.write(f"**{label}:** {status}")
 
 
@@ -157,11 +225,8 @@ with tab_next:
     pred = load_json(PRED_JSON)
     reading = load_text(READING_MD)
 
-    if pred is None:
-        st.info(
-            "No prediction found at `reports/next_game_prediction.json`. "
-            "Run `python -m src.inference.predict_next_game --json-out reports/next_game_prediction.json`."
-        )
+    if pred is None or not {"matchup", "prediction", "celestial", "tarot"}.issubset(pred.keys()):
+        st.info("No upcoming Nuggets prediction is published yet. Check back before tip-off.")
     else:
         m = pred["matchup"]
         p = pred["prediction"]
@@ -225,27 +290,27 @@ with tab_next:
         with right:
             with st.container(border=True):
                 if reading:
-                    st.markdown(reading)
+                    st.markdown(reading, unsafe_allow_html=False)
                 else:
-                    st.info(
-                        "No Oracle reading found at `reports/next_game_reading.md`. "
-                        "Run `python -m src.inference.oracle_narrator --backend ollama`."
-                    )
+                    st.info("No Oracle reading is published for the next game yet.")
 
 # ==================== TAB 2: LIVE ACCURACY TRACKER ====================
 with tab_live:
     ledger = load_ledger(LEDGER_CSV)
     summary = load_json(SUMMARY_JSON) or build_accuracy_summary(LEDGER_CSV)
 
-    if ledger.empty:
-        st.info(
-            "No graded games in `reports/accuracy_ledger.csv` yet. "
-            "After a predicted Nuggets game finishes, click **Grade Completed Games Now** in the sidebar."
-        )
+    if ledger.empty or "overall" not in summary:
+        st.info("No graded games are recorded yet. Results appear automatically after completed Nuggets games.")
     else:
         ov = summary["overall"]
         k1, k2, k3, k4, k5 = st.columns(5)
-        k1.metric("Graded Games", ov["n_games"], delta=f"Streak: {summary.get('current_streak', '-')}", delta_color="off", border=True)
+        k1.metric(
+            "Graded Games",
+            ov["n_games"],
+            delta=f"Streak: {summary.get('current_streak', '-')}",
+            delta_color="off",
+            border=True,
+        )
         k2.metric(
             "Gated Accuracy",
             f"{ov['gated_accuracy'] * 100:.1f}%",
@@ -333,9 +398,9 @@ with tab_live:
             default="All",
         )
         filtered = ledger.copy()
-        if home_filter == "Home":
+        if home_filter == "Home" and "den_is_home" in filtered.columns:
             filtered = filtered[filtered["den_is_home"] == True]
-        elif home_filter == "Away":
+        elif home_filter == "Away" and "den_is_home" in filtered.columns:
             filtered = filtered[filtered["den_is_home"] == False]
 
         display_cols = [
@@ -352,8 +417,9 @@ with tab_live:
             "rationalist_log_loss",
             "gated_margin_err",
         ]
+        available_cols = [c for c in display_cols if c in filtered.columns]
         st.dataframe(
-            filtered[display_cols].sort_values("game_date_mt", ascending=False),
+            filtered[available_cols].sort_values("game_date_mt", ascending=False),
             hide_index=True,
             width="stretch",
         )
@@ -362,7 +428,7 @@ with tab_live:
 with tab_ablation:
     ablation = load_json(ABLATION_JSON)
     if ablation is None:
-        st.info("No `reports/ablation_metrics.json` found. Run `python -m src.models.train_oracle --mode all`.")
+        st.info("Ablation metrics are not published yet.")
     else:
         for split_key, heading in [("val", "Validation Split"), ("test", "Held-Out Test Split")]:
             rows = []
