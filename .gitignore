@@ -7,6 +7,8 @@ __pycache__/
 
 # Virtual environments & Conda artifacts
 .env
+.env.*
+.streamlit/secrets.toml
 .venv/
 venv/
 ENV/
@@ -27,11 +29,7 @@ dist/
 *.egg-info/
 
 # Model checkpoints & fitted scalers
-checkpoints/*.pt
-checkpoints/*.pth
-checkpoints/*.ckpt
-checkpoints/*.joblib
-checkpoints/*.pkl
+checkpoints/**
 
 # Generated data pipelines & embeddings
 data/bronze/
@@ -41,9 +39,6 @@ data/gold/
 # Runtime logs, daily readings & prediction caches
 logs/
 reports/readings/
-reports/next_game_prediction.json
-reports/next_game_reading.md
-reports/*.png
 
 # IDE & macOS metadata
 .DS_Store

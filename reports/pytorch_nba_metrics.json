@@ -1,35 +1,35 @@
 {
-  "best_epoch": 8,
+  "best_epoch": 18,
   "val_all_nba": {
     "n_games": 1314,
     "accuracy": 0.6423,
-    "roc_auc": 0.6943,
-    "log_loss": 0.6301,
-    "brier": 0.22,
-    "margin_mae": 11.528
+    "roc_auc": 0.6944,
+    "log_loss": 0.6303,
+    "brier": 0.2201,
+    "margin_mae": 11.517
   },
   "val_nuggets": {
     "n_games": 96,
-    "accuracy": 0.5729,
-    "roc_auc": 0.6037,
-    "log_loss": 0.6779,
-    "brier": 0.2423,
-    "margin_mae": 12.257
+    "accuracy": 0.5833,
+    "roc_auc": 0.5888,
+    "log_loss": 0.6937,
+    "brier": 0.2497,
+    "margin_mae": 12.386
   },
   "test_all_nba": {
-    "n_games": 1657,
-    "accuracy": 0.653,
-    "roc_auc": 0.7062,
-    "log_loss": 0.621,
-    "brier": 0.2158,
-    "margin_mae": 11.736
+    "n_games": 1670,
+    "accuracy": 0.6425,
+    "roc_auc": 0.699,
+    "log_loss": 0.6256,
+    "brier": 0.2181,
+    "margin_mae": 11.838
   },
   "test_nuggets": {
-    "n_games": 109,
-    "accuracy": 0.6239,
-    "roc_auc": 0.6352,
-    "log_loss": 0.6441,
-    "brier": 0.2255,
-    "margin_mae": 10.17
+    "n_games": 110,
+    "accuracy": 0.6,
+    "roc_auc": 0.6274,
+    "log_loss": 0.6551,
+    "brier": 0.2302,
+    "margin_mae": 10.443
   }
 }

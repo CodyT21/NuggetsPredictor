@@ -1,0 +1,42 @@
+{
+  "matchup": {
+    "game_id": "0022601223",
+    "season": "2026-27",
+    "game_date_mt": "2026-12-10",
+    "tipoff_utc": "2026-12-11T03:00:00+00:00",
+    "matchup_label": "DEN @ GSW",
+    "den_is_home": false,
+    "opp_abbr": "GSW",
+    "home_games_in_window": 10,
+    "away_games_in_window": 10,
+    "home_rest_days": 3.0,
+    "away_rest_days": 4.0
+  },
+  "prediction": {
+    "den_win_prob_gated": 0.5262,
+    "den_margin_gated": 1.28,
+    "den_win_prob_rationalist": 0.597,
+    "den_margin_rationalist": 3.4,
+    "vibe_prob_shift": -0.0709,
+    "vibe_gate_weight": 0.1803,
+    "pick": "DEN WIN"
+  },
+  "celestial": {
+    "moon_zodiac": "Capricorn",
+    "sun_zodiac": "Sagittarius",
+    "moon_illumination": 0.04,
+    "moon_is_waxing": true,
+    "mercury_retrograde": false,
+    "mars_retrograde": false,
+    "sun_moon_aspect": "None",
+    "mars_saturn_aspect": "None"
+  },
+  "tarot": {
+    "past": "Nine of Pentacles (Reversed)",
+    "present": "Four of Cups (Upright)",
+    "outcome": "Nine of Wands (Reversed)",
+    "major_arcana_count": 0,
+    "reversed_count": 2,
+    "summary": "Nine of Pentacles (Reversed) | Four of Cups (Upright) | Nine of Wands (Reversed)"
+  }
+}
