@@ -1,41 +1,23 @@
 # Core Deep Learning & Numerics
-
 torch>=2.2.0
-
 numpy>=1.26.0
-
 pandas>=2.2.0
-
 pyarrow>=15.0.0
-
 scikit-learn>=1.4.0
-
 joblib>=1.3.0
 
-
-
-# Visualization & Reporting
-
+# Visualization, Dashboard & Reporting
 matplotlib>=3.8.0
-
-
+plotly>=5.20.0
+streamlit>=1.40.0
 
 # Data & Feature Pipelines (NBA, Celestial, Tarot)
-
 nba_api>=1.4.0
-
 skyfield>=1.48
-
 sentence-transformers>=2.7.0
 
-
-
 # Testing
-
 pytest>=8.0.0
 
-
-
 # Optional: Cloud LLM Backend (uncomment if using --backend gemini instead of local Ollama)
-
 # google-genai>=1.0.0
