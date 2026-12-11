@@ -2,8 +2,9 @@
 set -euo pipefail
 
 # --- Configuration ---
-PROJECT_DIR="/Users/codythomas/Projects/NuggetsPredictor"
-PYTHON_BIN="/Users/codythomas/miniconda3/envs/advances_in_deeplearning/bin/python"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="${PROJECT_DIR:-$(cd "${SCRIPT_DIR}/.." && pwd)}"
+PYTHON_BIN="${PYTHON_BIN:-$(command -v python3 || command -v python)}"
 OLLAMA_BIN="/Applications/Ollama.app/Contents/Resources/ollama"
 OLLAMA_HOST="http://localhost:11434"
 OLLAMA_MODEL="llama3.2"
