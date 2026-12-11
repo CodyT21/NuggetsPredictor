@@ -24,6 +24,7 @@ def load_bronze_logs() -> pd.DataFrame:
     if not files:
         raise FileNotFoundError("No bronze NBA gamelog parquet files found. Run src/ingest/nba.py first.")
     df = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+    df["GAME_ID"] = df["GAME_ID"].astype(str).str.zfill(10)
     df["GAME_DATE"] = pd.to_datetime(df["GAME_DATE"])
     return df.drop_duplicates(subset=["GAME_ID", "TEAM_ID"]).reset_index(drop=True)
 
@@ -99,8 +100,6 @@ def add_efficiency_and_context(df: pd.DataFrame) -> pd.DataFrame:
     merged["IS_B2B"] = (merged["REST_DAYS"] == 1).astype(int)
     return merged
 
-ERA_DRIFT_COLS = ["OFF_RTG", "DEF_RTG", "POSS", "EFG_PCT", "TOV_RATE", "FT_RATE"]
-
 
 def add_era_adjusted_features(
     df: pd.DataFrame,
@@ -166,15 +165,12 @@ def add_era_adjusted_features(
     for col in ERA_DRIFT_COLS:
         df[f"REL_{col}"] = df[col] - df[f"LG_{col}"]
 
-    # 5. Flag 2020 Orlando Bubble neutral-site games (no home court / altitude advantage)
-    df["IS_NEUTRAL"] = (
-        (df["GAME_DATE"] >= "2020-07-30") & (df["GAME_DATE"] <= "2020-10-11")
-    ).astype(int)
-
     return df
 
 
 def add_shifted_rolling_features(df: pd.DataFrame, window: int = ROLLING_WINDOW) -> pd.DataFrame:
+    df = df.sort_values(["TEAM_ID", "GAME_DATE", "GAME_ID"]).reset_index(drop=True)
+    
     stat_cols = [
         "OFF_RTG", "DEF_RTG", "NET_RTG", "POSS", "EFG_PCT", "TOV_RATE", "FT_RATE", "WIN",
         "REL_OFF_RTG", "REL_DEF_RTG", "REL_POSS", "REL_EFG_PCT", "REL_TOV_RATE", "REL_FT_RATE",
@@ -203,6 +199,7 @@ def add_gametimes(gamelogs_df: pd.DataFrame, gametimes_df: pd.DataFrame) -> pd.D
         .drop(columns=["gameId"])
     )
     return merged
+
 
 def build_nuggets_silver() -> None:
     raw_logs = load_bronze_logs()
@@ -238,7 +235,7 @@ def build_nuggets_silver() -> None:
     print(f"Saved {len(nuggets_spine):,} Nuggets games -> {out_path}")
 
 
-def build_all_nba_matchups(path: Path = SILVER_DIR / "all_teams_enriched.parquet") -> tuple[pd.DataFrame, list[str]]:
+def build_all_nba_matchups(path: Path = SILVER_DIR / "all_teams_enriched.parquet") -> None:
     df = pd.read_parquet(path)
 
     home = df[df["IS_HOME"] == 1].copy()
@@ -269,30 +266,16 @@ def build_all_nba_matchups(path: Path = SILVER_DIR / "all_teams_enriched.parquet
     # Explicit Home - Away matchup differentials
     games["DIFF_NET_RTG"] = games["HOME_ROLL10_NET_RTG"] - games["AWAY_ROLL10_NET_RTG"]
     games["DIFF_HOME_OFF_VS_AWAY_DEF"] = (
-        games["HOME_ROLL10_REL_OFF_RTG"] - games["AWAY_ROLL10_REL_DEF_RTG"]
+        games["HOME_ROLL10_REL_OFF_RTG"] + games["AWAY_ROLL10_REL_DEF_RTG"]
     )
     games["DIFF_AWAY_OFF_VS_HOME_DEF"] = (
-        games["AWAY_ROLL10_REL_OFF_RTG"] - games["HOME_ROLL10_REL_DEF_RTG"]
+        games["AWAY_ROLL10_REL_OFF_RTG"] + games["HOME_ROLL10_REL_DEF_RTG"]
     )
     games["DIFF_REL_EFG_PCT"] = (
         games["HOME_ROLL10_REL_EFG_PCT"] - games["AWAY_ROLL10_REL_EFG_PCT"]
     )
     games["DIFF_WIN_RATE"] = games["HOME_ROLL10_WIN"] - games["AWAY_ROLL10_WIN"]
     games["DIFF_REST_DAYS"] = games["HOME_REST_DAYS"] - games["AWAY_REST_DAYS"]
-
-    feature_cols = (
-        ["IS_NEUTRAL", "HOME_REST_DAYS", "HOME_IS_B2B", "AWAY_REST_DAYS", "AWAY_IS_B2B"]
-        + [f"HOME_{c}" for c in ROLL_COLS]
-        + [f"AWAY_{c}" for c in ROLL_COLS]
-        + [
-            "DIFF_NET_RTG",
-            "DIFF_HOME_OFF_VS_AWAY_DEF",
-            "DIFF_AWAY_OFF_VS_HOME_DEF",
-            "DIFF_REL_EFG_PCT",
-            "DIFF_WIN_RATE",
-            "DIFF_REST_DAYS",
-        ]
-    )
 
     games = games.sort_values(["GAME_DATE", "GAME_ID"]).reset_index(drop=True)
     out_path = SILVER_DIR / "all_nba_matchups.parquet"
