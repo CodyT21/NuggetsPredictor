@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # --- Configuration ---
-PROJECT_DIR="/Users/codythomas/Desktop/PersonalProjects/NuggetsPredictor"
+PROJECT_DIR="/Users/codythomas/Projects/NuggetsPredictor"
 PYTHON_BIN="/Users/codythomas/miniconda3/envs/advances_in_deeplearning/bin/python"
 OLLAMA_BIN="/Applications/Ollama.app/Contents/Resources/ollama"
 OLLAMA_HOST="http://localhost:11434"
@@ -116,3 +116,11 @@ if command -v osascript >/dev/null 2>&1; then
 fi
 
 echo "[$(date '+%Y-%m-%d %H:%M:%S %Z')] Daily run complete -> $LATEST_MD"
+
+# Archive pre-game prediction locally (never overwrites an existing snapshot)
+PRED_ARCHIVE_DIR="$PROJECT_DIR/reports/predictions"
+mkdir -p "$PRED_ARCHIVE_DIR"
+if [ ! -f "$PRED_ARCHIVE_DIR/${GAME_ID}.json" ]; then
+  cp "$PRED_JSON" "$PRED_ARCHIVE_DIR/${GAME_ID}.json"
+  echo "      Archived pre-game snapshot -> $PRED_ARCHIVE_DIR/${GAME_ID}.json"
+fi
